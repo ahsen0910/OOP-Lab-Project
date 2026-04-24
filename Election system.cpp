@@ -91,7 +91,7 @@ public:
 class ElectionSystem {
 private:
     Candidate candidates[MaxCanditates];
-    Voter voters[MaxVotes];
+    Voter voters[MaxVoters];
     int candidateCount;
     int voterCount;
 
@@ -155,7 +155,7 @@ public:
         string username, password;
         int voted;
 
-        while (fin >> username >> password >> voted && voterCount < MAX_VOTERS) {
+        while (fin >> username >> password >> voted && voterCount < MaxVoters) {
             voters[voterCount] = Voter(username, password, voted);
             voterCount++;
         }
@@ -319,11 +319,11 @@ public:
                     break;
 
                 case 4:
-                    cout << "\nThank you for your vote.\n";
+                    cout << "Thank you for your vote.\n";
                     break;
 
                 default:
-                    cout << "\nInvalid choice.\n";
+                    cout << "Invalid choice.\n";
             }
         } while (choice != 4);
     }
