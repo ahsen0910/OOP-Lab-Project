@@ -1,194 +1,269 @@
+
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <stdexcept>
 
 using namespace std;
 
-const int MaxCanditates = 20;
+const int MaxCandidates = 20;
 const int MaxVoters = 50;
 
-class Candidate {
-private:
-    string name;
-    int votes;
+inline bool IsValidChoice(int Choice, int CandidateCount) {
+    return Choice >= 1 && Choice <= CandidateCount;
+}
+
+class Candidate;
+ostream& operator<<(ostream& Output, const Candidate& CandidateObj);
+
+class Person {
+protected:
+    string Name;
 
 public:
-    Candidate() {
-        name = "";
-        votes = 0;
+    Person() : Name("") {}
+    Person(const string& NameValue) : Name(NameValue) {}
+
+    void setName(const string& NameValue) {
+        this->Name = NameValue;
     }
 
-    Candidate(string n, int v) {
-        name = n;
-        votes = v;
+    string getName() const {
+        return Name;
     }
 
-    void setName(string n) {
-        name = n;
-    }
+    virtual void show() const = 0;
+    virtual ~Person() {}
+};
 
-    void setVotes(int v) {
-        votes = v;
-    }
+class AuditInfo {
+protected:
+    string CreatedBy;
 
-    string getName() {
-        return name;
-    }
+public:
+    AuditInfo() : CreatedBy("System") {}
 
-    int getVotes() {
-        return votes;
-    }
-
-    void addVote() {
-        votes++;
+    string getCreatedBy() const {
+        return CreatedBy;
     }
 };
 
-class Voter {
+class Candidate : public Person, public AuditInfo {
 private:
-    string username;
-    string password;
-    int hasVoted;
+    int Votes;
 
 public:
-    Voter() {
-        username = "";
-        password = "";
-        hasVoted = 0;
+    Candidate() : Person(), AuditInfo(), Votes(0) {}
+    Candidate(const string& NameValue, int VotesValue) : Person(NameValue), AuditInfo(), Votes(VotesValue) {}
+
+    void setVotes(int VotesValue) {
+        this->Votes = VotesValue;
     }
 
-    Voter(string u, string p, int v) {
-        username = u;
-        password = p;
-        hasVoted = v;
+    int getVotes() const {
+        return Votes;
     }
 
-    void setUsername(string u) {
-        username = u;
+    void addVote() {
+        Votes++;
     }
 
-    void setPassword(string p) {
-        password = p;
+    void show() const override {
+        cout << Name << " : " << Votes << " votes";
     }
 
-    void setHasVoted(int v) {
-        hasVoted = v;
+    friend ostream& operator<<(ostream& Output, const Candidate& CandidateObj);
+};
+
+ostream& operator<<(ostream& Output, const Candidate& CandidateObj) {
+    Output << CandidateObj.Name << " : " << CandidateObj.Votes << " votes";
+    return Output;
+}
+
+class Voter : public Person, public AuditInfo {
+private:
+    string Password;
+    int HasVoted;
+
+public:
+    Voter() : Person(), AuditInfo(), Password(""), HasVoted(0) {}
+    Voter(const string& UsernameValue, const string& PasswordValue, int VotedValue)
+        : Person(UsernameValue), AuditInfo(), Password(PasswordValue), HasVoted(VotedValue) {}
+
+    void setPassword(const string& PasswordValue) {
+        this->Password = PasswordValue;
     }
 
-    string getUsername() {
-        return username;
+    void setHasVoted(int VotedValue) {
+        this->HasVoted = VotedValue;
     }
 
-    string getPassword() {
-        return password;
+    string getPassword() const {
+        return Password;
     }
 
-    int getHasVoted() {
-        return hasVoted;
+    int getHasVoted() const {
+        return HasVoted;
+    }
+
+    void show() const override {
+        cout << Name << " (hasVoted = " << HasVoted << ")";
     }
 };
 
 class ElectionSystem {
 private:
-    Candidate candidates[MaxCanditates];
-    Voter voters[MaxVoters];
-    int candidateCount;
-    int voterCount;
+    Candidate Candidates[MaxCandidates];
+    Voter Voters[MaxVoters];
+    int CandidateCount;
+    int VoterCount;
+
+    static int TotalVotesCast;
+
+    void createDefaultCandidatesFile() {
+        ofstream fout("candidates.txt");
+        if (!fout) {
+            throw runtime_error("Unable to create candidates.txt");
+        }
+
+        fout << "Amber 0\n";
+        fout << "Ahsen 0\n";
+        fout << "Faiqa 0\n";
+    }
+
+    void createDefaultVotersFile() {
+        ofstream fout("voters.txt");
+        if (!fout) {
+            throw runtime_error("Unable to create voters.txt");
+        }
+
+        fout << "Hassaan 0616 0\n";
+        fout << "Muaviah 0864 0\n";
+        fout << "Husnain 0765 0\n";
+    }
+
+    void showPerson(const Person& P) const {
+        P.show();
+    }
 
 public:
-    ElectionSystem() {
-        candidateCount = 0;
-        voterCount = 0;
+    ElectionSystem() : CandidateCount(0), VoterCount(0) {}
+
+    static int getTotalVotesCast() {
+        return TotalVotesCast;
     }
 
     void loadCandidates() {
         ifstream fin("candidates.txt");
 
-        if (fin.is_open() == false) {
-            ofstream fout("candidates.txt");
-            fout << "Amber\n";
-            fout << "Ahsen\n";
-            fout << "Faiqa\n";
-            fout.close();
-
+        if (!fin.is_open() || fin.peek() == ifstream::traits_type::eof()) {
+            if (fin.is_open()) {
+                fin.close();
+            }
+            createDefaultCandidatesFile();
             fin.open("candidates.txt");
         }
 
-        candidateCount = 0;
-        string name;
-        int votes;
+        if (!fin.is_open()) {
+            throw runtime_error("Could not open candidates.txt");
+        }
 
-        while (fin >> name >> votes && candidateCount < MaxCanditates) {
-            candidates[candidateCount].setName(name);
-            candidates[candidateCount].setVotes(votes);
-            candidateCount++;
+        CandidateCount = 0;
+        string NameValue;
+        int VotesValue;
+
+        while (fin >> NameValue >> VotesValue && CandidateCount < MaxCandidates) {
+            Candidates[CandidateCount].setName(NameValue);
+            Candidates[CandidateCount].setVotes(VotesValue);
+            CandidateCount++;
         }
 
         fin.close();
+
+        if (CandidateCount == 0) {
+            throw runtime_error("No valid candidates found in candidates.txt");
+        }
     }
 
     void saveCandidates() {
         ofstream fout("candidates.txt");
-
-        for (int i = 0; i < candidateCount; i++) {
-            fout << candidates[i].getName() << " "
-                 << candidates[i].getVotes() << "\n";
+        if (!fout) {
+            throw runtime_error("Could not save candidates.txt");
         }
 
-        fout.close();
+        for (int Index = 0; Index < CandidateCount; Index++) {
+            fout << Candidates[Index].getName() << " "
+                 << Candidates[Index].getVotes() << "\n";
+        }
     }
 
     void loadVoters() {
         ifstream fin("voters.txt");
 
-        if (fin.is_open() == false) {
-            ofstream fout("voters.txt");
-            fout << "Hassaan 0616\n";
-            fout << "Muaviah 0864\n";
-            fout << "Husnain 0765\n";
-            fout.close();
-
+        if (!fin.is_open() || fin.peek() == ifstream::traits_type::eof()) {
+            if (fin.is_open()) {
+                fin.close();
+            }
+            createDefaultVotersFile();
             fin.open("voters.txt");
         }
 
-        voterCount = 0;
-        string username, password;
-        int voted;
+        if (!fin.is_open()) {
+            throw runtime_error("Could not open voters.txt");
+        }
 
-        while (fin >> username >> password >> voted && voterCount < MaxVoters) {
-            voters[voterCount] = Voter(username, password, voted);
-            voterCount++;
+        VoterCount = 0;
+        string UsernameValue, PasswordValue;
+        int VotedValue;
+
+        while (fin >> UsernameValue >> PasswordValue >> VotedValue && VoterCount < MaxVoters) {
+            Voters[VoterCount] = Voter(UsernameValue, PasswordValue, VotedValue);
+            VoterCount++;
         }
 
         fin.close();
+
+        if (VoterCount == 0) {
+            throw runtime_error("No valid voters found in voters.txt");
+        }
     }
 
     void saveVoters() {
         ofstream fout("voters.txt");
-
-        for (int i = 0; i < voterCount; i++) {
-            fout << voters[i].getUsername() << " "
-                 << voters[i].getPassword() << " "
-                 << voters[i].getHasVoted() << "\n";
+        if (!fout) {
+            throw runtime_error("Could not save voters.txt");
         }
 
-        fout.close();
+        for (int Index = 0; Index < VoterCount; Index++) {
+            fout << Voters[Index].getName() << " "
+                 << Voters[Index].getPassword() << " "
+                 << Voters[Index].getHasVoted() << "\n";
+        }
     }
 
-    int login() {
-        string inputUsername, inputPassword;
+    bool usernameExists(const string& UsernameValue) const {
+        for (int Index = 0; Index < VoterCount; Index++) {
+            if (Voters[Index].getName() == UsernameValue) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    int login() const {
+        string InputUsername, InputPassword;
 
         cout << "\nVoter Login\n";
         cout << "Username: ";
-        cin >> inputUsername;
+        cin >> InputUsername;
         cout << "Password: ";
-        cin >> inputPassword;
+        cin >> InputPassword;
 
-        for (int i = 0; i < voterCount; i++) {
-            if (voters[i].getUsername() == inputUsername &&
-                voters[i].getPassword() == inputPassword) {
+        for (int Index = 0; Index < VoterCount; Index++) {
+            if (Voters[Index].getName() == InputUsername &&
+                Voters[Index].getPassword() == InputPassword) {
                 cout << "\nLogin successful.\n";
-                return i;
+                return Index;
             }
         }
 
@@ -196,115 +271,127 @@ public:
         return -1;
     }
 
-    bool usernameExists(string username) {
-        for (int i = 0; i < voterCount; i++) {
-            if (voters[i].getUsername() == username) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     void registerVoter() {
-        if (voterCount >= MaxVoters) {
+        if (VoterCount >= MaxVoters) {
             cout << "\nVoter list is full.\n";
             return;
         }
 
-        string newUsername, newPassword;
+        string NewUsername, NewPassword;
 
         cout << "\nRegister New Voter\n";
         cout << "Enter username: ";
-        cin >> newUsername;
+        cin >> NewUsername;
 
-        if (usernameExists(newUsername)) {
+        if (usernameExists(NewUsername)) {
             cout << "Username already exists.\n";
             return;
         }
 
         cout << "Enter password: ";
-        cin >> newPassword;
+        cin >> NewPassword;
 
-        voters[voterCount] = Voter(newUsername, newPassword, 0);
-        voterCount++;
+        Voters[VoterCount] = Voter(NewUsername, NewPassword, 0);
+        VoterCount++;
 
         saveVoters();
-
         cout << "\nRegistration successful.\n";
     }
 
-    bool vote(int voterIndex) {
-        int choice;
+    bool vote(int VoterIndex) {
+        try {
+            if (CandidateCount == 0) {
+                throw runtime_error("No candidates available.");
+            }
 
-        cout << "\nCandidates\n";
-        for (int i = 0; i < candidateCount; i++) {
-            cout << i + 1 << ". " << candidates[i].getName() << endl;
-        }
+            int Choice;
 
-        cout << "Enter your vote: ";
-        cin >> choice;
+            cout << "\nCandidates\n";
+            for (int Index = 0; Index < CandidateCount; Index++) {
+                cout << Index + 1 << ". " << Candidates[Index] << "\n";
+            }
 
-        if (choice >= 1 && choice <= candidateCount) {
-            candidates[choice - 1].addVote();
-            voters[voterIndex].setHasVoted(1);
+            cout << "Enter your vote: ";
+            cin >> Choice;
+
+            if (!cin) {
+                throw runtime_error("Invalid input for vote choice.");
+            }
+
+            if (!IsValidChoice(Choice, CandidateCount)) {
+                throw out_of_range("Invalid selection.");
+            }
+
+            Candidates[Choice - 1].addVote();
+            Voters[VoterIndex].setHasVoted(1);
+            TotalVotesCast++;
 
             saveCandidates();
             saveVoters();
 
-            cout << "\nVote recorded for " << candidates[choice - 1].getName() << ".\n";
+            cout << "\nVote recorded for " << Candidates[Choice - 1].getName() << ".\n";
             return true;
-        } else {
-            cout << "\nInvalid selection.\n";
+        }
+        catch (const exception& E) {
+            cout << "\nError: " << E.what() << "\n";
             return false;
         }
     }
 
-    void displayResults() {
+    void displayResults() const {
         cout << "\nElection Results\n";
 
-        if (candidateCount == 0) {
+        if (CandidateCount == 0) {
             cout << "No candidates found.\n";
             return;
         }
 
-        int maxVotes = candidates[0].getVotes();
-        int leadingIndex = 0;
+        int MaxVotes = Candidates[0].getVotes();
+        int LeadingIndex = 0;
 
-        for (int i = 0; i < candidateCount; i++) {
-            cout << candidates[i].getName() << " : " << candidates[i].getVotes() << " votes\n";
+        for (int Index = 0; Index < CandidateCount; Index++) {
+            cout << Candidates[Index] << "\n";
 
-            if (candidates[i].getVotes() > maxVotes) {
-                maxVotes = candidates[i].getVotes();
-                leadingIndex = i;
+            if (Candidates[Index].getVotes() > MaxVotes) {
+                MaxVotes = Candidates[Index].getVotes();
+                LeadingIndex = Index;
             }
         }
 
-        cout << "\nLeading Candidate: " << candidates[leadingIndex].getName() << endl;
+        cout << "\nLeading Candidate: " << Candidates[LeadingIndex].getName() << endl;
+        cout << "Total Votes Cast: " << TotalVotesCast << endl;
     }
 
     void run() {
-        loadCandidates();
-        loadVoters();
+        try {
+            loadCandidates();
+            loadVoters();
+        }
+        catch (const exception& E) {
+            cout << "Startup error: " << E.what() << endl;
+            return;
+        }
 
-        int choice;
+        int Choice;
 
         do {
-            cout << "Online Election System\n";
+            cout << "\nOnline Election System\n";
             cout << "1. Login and Vote\n";
             cout << "2. Register as New Voter\n";
             cout << "3. View Election Results\n";
             cout << "4. Exit\n";
             cout << "Enter your choice: ";
-            cin >> choice;
+            cin >> Choice;
 
-            switch (choice) {
+            switch (Choice) {
                 case 1: {
-                    int index = login();
-                    if (index != -1) {
-                        if (voters[index].getHasVoted() == 1) {
+                    int Index = login();
+                    if (Index != -1) {
+                        if (Voters[Index].getHasVoted() == 1) {
                             cout << "You have already voted.\n";
-                        } else {
-                            vote(index);
+                        }
+                        else {
+                            vote(Index);
                         }
                     }
                     break;
@@ -325,12 +412,14 @@ public:
                 default:
                     cout << "Invalid choice.\n";
             }
-        } while (choice != 4);
+        } while (Choice != 4);
     }
 };
 
+int ElectionSystem::TotalVotesCast = 0;
+
 int main() {
-    ElectionSystem system;
-    system.run();
+    ElectionSystem System;
+    System.run();
     return 0;
 }
